@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gemini Matrix Grid</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f0f3f8;
+            --grid-line: #dbeafe;
+            --col-border: #cbd5e1;
+            
+            --device-body: #ffffff;
+            --device-shadow-light: #ffffff;
+            --device-shadow-dark: #cbd5e1;
+            --device-drop-shadow: rgba(0,0,0,0.25); /* 稍微加深阴影增强悬浮感 */
+            
+            --screen-bg: #022c22;
+            --screen-text: #34d399;
+            --screen-glow: rgba(52, 211, 153, 0.4);
+            
+            --btn-action: #10b981;
+            --btn-action-shadow: #059669;
+            --btn-func: #334155;
+            --btn-func-shadow: #1e293b;
+
+            --slot-bg: #1e293b;
+        }
+
+        * { box-sizing: border-box; touch-action: none; user-select: none; }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Roboto Mono', monospace;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- 1. 四宫格背景 (Grid Layout) --- */
+        .matrix-background {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            z-index: 0;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            /* 背景网格纹理 */
+            background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .matrix-quadrant {
+            position: relative;
+            display: flex;
+            justify-content: center; /* 水平居中 */
+            padding-top: 20px;       /* 标题距离顶部 */
+            border: 1px dashed var(--col-border); /* 虚线分隔 */
+        }
+
+        /* 移除外边框，只保留中间的十字线效果 */
+        .matrix-quadrant:nth-child(1) { border-top: none; border-left: none; }
+        .matrix-quadrant:nth-child(2) { border-top: none; border-right: none; }
+        .matrix-quadrant:nth-child(3) { border-bottom: none; border-left: none; }
+        .matrix-quadrant:nth-child(4) { border-bottom: none; border-right: none; }
+
+        .quad-title {
+            background: rgba(255,255,255,0.9); padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 14px;
+            border: 1px solid #e2e8f0; box-shadow: 0 2px 5px rgba(0,0,0,0.05); 
+            height: fit-content;
+            white-space: nowrap;
+        }
+        
+        @media (max-width: 768px) {
+            .quad-title { font-size: 11px; padding: 4px 10px; }
+        }
+
+        /* --- 2. 场景与设备居中 --- */
+        .scene {
+            position: relative; flex: 1; width: 100%; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center;      /* 水平居中 */
+            justify-content: center;  /* 垂直居中 (核心修改) */
+            pointer-events: none;
+        }
+        
+        .paper-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; }
+
+        /* 机器 */
+        .beeper-device {
+            position: relative; width: 340px; background-color: var(--device-body); border-radius: 30px; padding: 25px 20px;
+            pointer-events: auto; z-index: 10000;
+            box-shadow: inset 0 2px 5px var(--device-shadow-light), inset 0 -8px 0 var(--device-shadow-dark), 0 40px 80px var(--device-drop-shadow);
+            display: flex; flex-direction: column; gap: 15px;
+        }
+        .slot-opening { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); width: 220px; height: 14px; background: var(--slot-bg); border-radius: 7px; box-shadow: inset 0 -2px 5px rgba(0,0,0,0.8); z-index: 90; }
+        
+        .screen-container { background: #111; padding: 4px; border-radius: 10px; }
+        .screen {
+            background-color: var(--screen-bg); color: var(--screen-text); border-radius: 6px; padding: 15px; height: 90px; position: relative;
+            background-image: linear-gradient(rgba(0,0,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.1) 1px, transparent 1px); background-size: 3px 3px;
+        }
+        .screen textarea { width: 100%; height: 100%; background: transparent; border: none; color: var(--screen-text); font-family: 'Roboto Mono', monospace; font-size: 20px; resize: none; outline: none; text-shadow: 0 0 5px var(--screen-glow); }
+        .screen textarea::placeholder { color: var(--screen-text); opacity: 0.3; }
+
+        .controls { display: flex; align-items: center; gap: 12px; margin-top: 5px; }
+        .btn { border: none; border-radius: 8px; cursor: pointer; font-family: 'Roboto Mono', monospace; font-weight: bold; transition: transform 0.1s; }
+        .btn:active { transform: translateY(3px); }
+        .btn-func { width: 44px; height: 44px; background: var(--btn-func); color: #fff; box-shadow: 0 4px 0 var(--btn-func-shadow); border-radius: 50%; }
+        .btn-print { flex: 1; height: 44px; background: var(--btn-action); color: #fff; font-size: 18px; box-shadow: 0 4px 0 var(--btn-action-shadow); }
+        .brand { text-align: center; margin-top: 5px; color: #94a3b8; font-size: 11px; letter-spacing: 2px; font-weight: 700; }
+
+        /* 卡片 */
+        .clean-card {
+            position: absolute; width: 280px; min-height: 160px; background: #ffffff; padding: 24px; border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            font-family: 'Roboto Mono', monospace; color: #52525b;
+            pointer-events: auto; cursor: grab; display: flex; flex-direction: column; gap: 12px;
+            transition: box-shadow 0.2s, transform 0.1s;
+        }
+        .clean-card:active { cursor: grabbing; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); transform: scale(1.02); }
+
+        .card-header { display: flex; justify-content: space-between; font-size: 10px; color: #9ca3af; font-weight: 500; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; }
+        
+        .todo-container { flex: 1; display: flex; align-items: flex-start; gap: 12px; padding: 5px 0; cursor: pointer; }
+        
+        .checkbox-ring {
+            flex-shrink: 0; width: 20px; height: 20px; border: 2px solid #cbd5e1; border-radius: 50%;
+            position: relative; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); margin-top: 2px;
+        }
+        .todo-container.completed .checkbox-ring { background-color: #10b981; border-color: #10b981; transform: scale(1.1); }
+        .checkbox-ring::after {
+            content: ''; position: absolute; top: 45%; left: 50%; width: 5px; height: 9px;
+            border: solid white; border-width: 0 2px 2px 0;
+            transform: translate(-50%, -60%) rotate(45deg) scale(0);
+            transition: transform 0.2s 0.1s;
+        }
+        .todo-container.completed .checkbox-ring::after { transform: translate(-50%, -60%) rotate(45deg) scale(1); }
+
+        .todo-text {
+            font-size: 15px; line-height: 1.6; color: #374151; white-space: pre-wrap; word-break: break-all;
+            transition: color 0.3s, text-decoration 0.3s; position: relative;
+        }
+        .todo-container.completed .todo-text { color: #94a3b8; text-decoration: line-through; }
+
+        .card-footer { margin-top: 5px; padding-top: 10px; border-top: 1px dashed #e2e8f0; }
+        .footer-deco { display: flex; align-items: center; justify-content: space-between; }
+        .striped-bar { width: 50px; height: 8px; background: repeating-linear-gradient(45deg, #cbd5e1, #cbd5e1 2px, #fff 2px, #fff 4px); border-radius: 2px; }
+        .quote-text { font-family: 'Noto Serif SC', serif; font-size: 11px; color: #64748b; text-align: right; font-weight: bold; }
+        .close-mark { position: absolute; top: 8px; right: 10px; color: #e2e8f0; font-size: 16px; cursor: pointer; padding: 5px; }
+        .close-mark:hover { color: #ef4444; }
+
+    </style>
+</head>
+<body>
+
+    <!-- 四宫格背景 -->
+    <div class="matrix-background">
+        <!-- 1. 左上：重要紧急 (红) -->
+        <div class="matrix-quadrant">
+            <div class="quad-title" style="color: #ef4444; border-color: #ef4444;">重要且紧急</div>
+        </div>
+        <!-- 2. 右上：重要不紧急 (绿) -->
+        <div class="matrix-quadrant">
+            <div class="quad-title" style="color: #10b981; border-color: #10b981;">重要不紧急</div>
+        </div>
+        <!-- 3. 左下：不重要紧急 (这里按照你的需求，通常是紧急不重要，我用黄色) -->
+        <div class="matrix-quadrant">
+            <div class="quad-title" style="color: #f59e0b; border-color: #f59e0b;">紧急不重要</div>
+        </div>
+        <!-- 4. 右下：不重要不紧急 (灰) -->
+        <div class="matrix-quadrant">
+            <div class="quad-title" style="color: #94a3b8; border-color: #94a3b8;">不重要不紧急</div>
+        </div>
+    </div>
+
+    <!-- 场景 (现在居中) -->
+    <div class="scene">
+        <div class="paper-layer" id="paper-layer"></div>
+        
+        <!-- 设备本体 -->
+        <div class="beeper-device" id="device">
+            <div class="slot-opening"></div>
+            <div class="screen-container">
+                <div class="screen">
+                    <textarea id="input-text" placeholder="READY_"></textarea>
+                </div>
+            </div>
+            <div class="controls">
+                <button class="btn btn-func" id="clear-btn">C</button>
+                <button class="btn btn-print" id="print-btn">PRINT</button>
+            </div>
+            <div class="brand">GEMINI SERIES-X</div>
+        </div>
+    </div>
+
+    <script>
+        const inputText = document.getElementById('input-text');
+        const paperLayer = document.getElementById('paper-layer');
+        const device = document.getElementById('device');
+
+        const quotes = [
+            "长风破浪会有时，直挂云帆济沧海。", "天生我材必有用，千金散尽还复来。", "俱怀逸兴壮思飞，欲上青天览明月。",
+            "大鹏一日同风起，扶摇直上九万里。", "一点浩然气，千里快哉风。", "竹杖芒鞋轻胜马，谁怕？一蓑烟雨任平生。", 
+            "博观而约取，厚积而薄发。", "试上超然台上看，半壕春水一城花。", "行到水穷处，坐看云起时。", "粗缯大布裹生涯，腹有诗书气自华。",
+            "仰天大笑出门去，我辈岂是蓬蒿人。", "不经一番寒彻骨，怎得梅花扑鼻香。", "会当凌绝顶，一览众山小。", "千磨万击还坚劲，任尔东西南北风。",
+            "海内存知己，天涯若比邻。", "沉舟侧畔千帆过，病树前头万木春。", "星光不问赶路人，时光不负有心人。", "追光的人，终会光芒万丈。", "凡是过往，皆为序章。"
+        ];
+
+        let globalPaperZIndex = 100;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        class AudioController {
+            constructor() {
+                this.typingAudio = new Audio('music1.mp3');
+                this.typingAudio.loop = true; 
+                this.typingAudio.volume = 0; 
+                this.printAudio = new Audio('music2.mp3');
+                this.printAudio.volume = 0;
+                this.fadeInterval = null;
+                this.typingTimeout = null;
+            }
+
+            fadeIn(audioObj, targetVol = 1) {
+                let vol = audioObj.volume;
+                const interval = setInterval(() => {
+                    if (vol < targetVol) {
+                        vol += 0.05; if (vol > 1) vol = 1;
+                        audioObj.volume = vol;
+                    } else clearInterval(interval);
+                }, 50); 
+            }
+
+            fadeOut(audioObj) {
+                let vol = audioObj.volume;
+                const interval = setInterval(() => {
+                    if (vol > 0) {
+                        vol -= 0.05; if (vol < 0) vol = 0;
+                        audioObj.volume = vol;
+                    } else {
+                        audioObj.pause(); audioObj.currentTime = 0; clearInterval(interval);
+                    }
+                }, 50);
+            }
+
+            triggerTyping() {
+                if (this.typingAudio.paused) {
+                    this.typingAudio.play().catch(()=>{});
+                    this.fadeIn(this.typingAudio, 0.8);
+                }
+                clearTimeout(this.typingTimeout);
+                this.typingTimeout = setTimeout(() => { this.fadeOut(this.typingAudio); }, 500);
+            }
+
+            triggerPrint() {
+                this.printAudio.currentTime = 0; this.printAudio.volume = 0;
+                this.printAudio.play().catch(()=>{});
+                this.fadeIn(this.printAudio, 1.0);
+                setTimeout(() => { this.fadeOut(this.printAudio); }, 2500);
+            }
+
+            // --- 3. 新增：合成完成音效 (Ding) ---
+            triggerDing() {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const t = audioCtx.currentTime;
+                
+                // 正弦波 (清脆)
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1000, t); // 开始频率
+                osc.frequency.exponentialRampToValueAtTime(1500, t + 0.1); // 微微上扬
+
+                gain.gain.setValueAtTime(0, t);
+                gain.gain.linearRampToValueAtTime(0.3, t + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(t);
+                osc.stop(t + 0.5);
+            }
+        }
+
+        const audioCtrl = new AudioController();
+        inputText.addEventListener('input', () => { audioCtrl.triggerTyping(); });
+
+        function generateID() { return Math.random().toString(36).substr(2, 9).toUpperCase(); }
+        function getTimestamp() { return new Date().toLocaleString('zh-CN', { hour12: false }).replace(/-/g, '/'); }
+
+        function printPaper() {
+            const text = inputText.value.trim() || "NEW TASK";
+            const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+            
+            audioCtrl.triggerPrint();
+
+            const paper = document.createElement('div');
+            paper.className = 'clean-card';
+            
+            // --- 计算居中位置 ---
+            // 因为 .scene 是 justify-content: center，机器在屏幕正中间
+            // 我们直接以屏幕中心为基准
+            const startLeft = (window.innerWidth / 2) - 140; // 280的一半
+            // 获取机器位置，确保纸张从插槽出来
+            const deviceRect = device.getBoundingClientRect();
+            // 初始 Top: 机器顶部附近
+            const startTop = deviceRect.top + 20; 
+
+            paper.style.left = startLeft + 'px';
+            paper.style.top = startTop + 'px';
+            paper.style.transform = 'translateY(20px) scale(0.9)';
+            paper.style.opacity = '0';
+            paper.style.zIndex = '50'; 
+
+            paper.innerHTML = `
+                <div class="close-mark">×</div>
+                <div class="card-header">
+                    <span>ID: ${generateID()}</span>
+                    <span>${getTimestamp()}</span>
+                </div>
+                <div class="todo-container">
+                    <div class="checkbox-ring"></div>
+                    <div class="todo-text"></div>
+                </div>
+                <div class="card-footer">
+                    <div class="footer-deco">
+                        <div class="striped-bar"></div>
+                        <span class="quote-text">${randomQuote}</span>
+                    </div>
+                </div>
+            `;
+
+            paperLayer.appendChild(paper);
+
+            const todoContainer = paper.querySelector('.todo-container');
+            todoContainer.addEventListener('click', function(e) {
+                if(paper.getAttribute('data-dragged') === 'true') return;
+                const isCompleted = this.classList.contains('completed');
+                if (!isCompleted) {
+                    this.classList.add('completed');
+                    // 触发 Ding 音效
+                    audioCtrl.triggerDing();
+                } else {
+                    this.classList.remove('completed');
+                }
+            });
+
+            requestAnimationFrame(() => {
+                paper.style.transition = 'all 2s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+                paper.style.opacity = '1';
+                // 向上弹出距离 (调整以适应居中布局)
+                paper.style.top = (startTop - 200) + 'px';
+                paper.style.transform = 'translateY(0) scale(1)';
+                
+                setTimeout(() => {
+                    globalPaperZIndex++;
+                    paper.style.zIndex = globalPaperZIndex; 
+                    typeWriter(paper.querySelector('.todo-text'), text);
+                }, 2000); 
+            });
+
+            enableDrag(paper);
+        }
+
+        function typeWriter(el, text) {
+            let i = 0;
+            const totalLen = text.length;
+            function type() {
+                if (i < totalLen) {
+                    el.textContent += text.charAt(i);
+                    i++;
+                    let speed = (i < totalLen * 0.3) ? 150 + Math.random() * 50 : 30 + Math.random() * 20;
+                    setTimeout(type, speed);
+                }
+            }
+            type();
+        }
+
+        function enableDrag(el) {
+            let isDragging = false, startX, startY, initLeft, initTop;
+            
+            const start = (e) => {
+                if(e.target.classList.contains('close-mark')) {
+                    el.remove();
+                    return;
+                }
+                el.setAttribute('data-dragged', 'false');
+                isDragging = true;
+                const evt = e.touches ? e.touches[0] : e;
+                startX = evt.clientX; startY = evt.clientY;
+                initLeft = el.offsetLeft; initTop = el.offsetTop;
+                
+                globalPaperZIndex++;
+                if(globalPaperZIndex > 9990) globalPaperZIndex = 100;
+                el.style.zIndex = globalPaperZIndex;
+                el.style.transition = 'none';
+            };
+            
+            const move = (e) => {
+                if (!isDragging) return;
+                const evt = e.touches ? e.touches[0] : e;
+                if (Math.abs(evt.clientX - startX) > 5 || Math.abs(evt.clientY - startY) > 5) {
+                    el.setAttribute('data-dragged', 'true');
+                    e.preventDefault(); 
+                    el.style.left = (initLeft + evt.clientX - startX) + 'px';
+                    el.style.top = (initTop + evt.clientY - startY) + 'px';
+                }
+            };
+            
+            const end = () => { 
+                isDragging = false; 
+                el.style.transition = 'transform 0.1s, box-shadow 0.2s'; 
+            };
+
+            el.addEventListener('mousedown', start); el.addEventListener('touchstart', start);
+            window.addEventListener('mousemove', move); window.addEventListener('touchmove', move, {passive:false});
+            window.addEventListener('mouseup', end); window.addEventListener('touchend', end);
+        }
+
+        document.getElementById('print-btn').addEventListener('click', printPaper);
+        document.getElementById('clear-btn').addEventListener('click', () => { inputText.value = ''; inputText.focus(); });
+        inputText.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') printPaper(); });
+    </script>
+</body>
+</html>
